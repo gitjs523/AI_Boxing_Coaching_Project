@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Boxing Coach</title>
+    <style>
+        :root {
+            --bg: #0b0e13;
+            --panel: #121720;
+            --line: #242d3a;
+            --text: #f3f5f7;
+            --muted: #8792a2;
+            --lime: #d5ff45;
+            --red: #ff5b52;
+            --blue: #7db5ff;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Pretendard', 'Malgun Gothic', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .shell {
+            max-width: 1480px;
+            width: 100%;
+            margin: auto;
+            padding: 20px 32px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--line);
+            padding-bottom: 14px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .brand {
+            font-weight: 800;
+            letter-spacing: .08em;
+            font-size: 16px;
+            color: var(--lime);
+        }
+        .mode-tabs {
+            display: flex;
+            gap: 8px;
+            background: var(--panel);
+            padding: 4px;
+            border-radius: 12px;
+            border: 1px solid var(--line);
+        }
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 700;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .tab-btn.active {
+            background: var(--lime);
+            color: #12170a;
+        }
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1.75fr) minmax(320px, 0.95fr);
+            gap: 18px;
+            flex: 1;
+        }
+        .video-card, .card {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .video-container {
+            position: relative;
+            aspect-ratio: 16/9;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .video-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .video-card:fullscreen,
+        .video-card:-webkit-full-screen {
+            width: 100vw;
+            height: 100vh;
+            border-radius: 0;
+            border: none;
+            background: #000;
+        }
+        .video-card:fullscreen .video-container,
+        .video-card:-webkit-full-screen .video-container {
+            flex: 1;
+            aspect-ratio: auto;
+            width: 100%;
+            height: 100%;
+        }
+        .video-card:fullscreen .video-container img,
+        .video-card:-webkit-full-screen .video-container img {
+            object-fit: contain;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 14px;
+            border-top: 1px solid var(--line);
+            background: #151b24;
+        }
+        .game-controls {
+            display: none;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .game-controls.visible {
+            display: inline-flex;
+        }
+        .btn {
+            min-height: 40px;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+            background: #171e28;
+            color: var(--text);
+            padding: 0 14px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .btn:hover:not(:disabled) { background: #202936; border-color: #566272; }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn.primary { background: var(--lime); border-color: var(--lime); color: #11150a; }
+        .btn.game-start { background: var(--blue); border-color: var(--blue); color: #0b0e13; }
+        .btn.danger { background: var(--red); border-color: var(--red); color: white; }
+
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .card { padding: 18px; }
+        .card-title { font-size: 11px; letter-spacing: 0.1em; color: var(--muted); font-weight: 700; margin-bottom: 10px; }
+
+        .feedback-box {
+            padding: 14px;
+            border-radius: 12px;
+            background: #1c2515;
+            border: 1px solid #3c4b24;
+            color: var(--lime);
+            font-weight: 700;
+            font-size: 14px;
+            text-align: center;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .stat-box {
+            background: #0e131a;
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 14px;
+        }
+        .stat-label { font-size: 10px; color: var(--muted); font-weight: 700; }
+        .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; }
+
+        .row-info {
+            display: flex;
+            justify-content: space-between;
+            padding: 7px 0;
+            border-bottom: 1px solid var(--line);
+            font-size: 13px;
+        }
+        .row-info:last-child { border: none; }
+        .row-info span:first-child { color: var(--muted); }
+    </style>
+</head>
+<body>
+    <div class="shell">
+        <header>
+            <div class="brand">AI BOXING COACH</div>
+            <div class="mode-tabs">
+                <button class="tab-btn active" id="tab-practice" onclick="switchMode('practice')">자세 연습 모드</button>
+                <button class="tab-btn" id="tab-game" onclick="switchMode('game')">게임 모드</button>
+            </div>
+        </header>
+
+        <div class="layout">
+            <section class="video-card">
+                <div class="video-container">
+                    <img id="webcam-stream" src="/video_feed" alt="Camera Stream">
+                </div>
+                <div class="controls">
+                    <button class="btn primary" id="btn-start" onclick="setCamera(true)">카메라 켜기</button>
+                    <button class="btn" id="btn-stop" onclick="setCamera(false)" disabled>카메라 끄기</button>
+                    <span class="game-controls" id="game-controls">
+                        <button class="btn game-start" id="btn-game-start" onclick="startGame()">게임 시작</button>
+                        <button class="btn" id="btn-game-stop" onclick="stopGame()" disabled>게임 종료</button>
+                        <button class="btn" id="btn-difficulty" onclick="cycleDifficulty()">난이도: 보통</button>
+                    </span>
+                    <button class="btn" id="btn-fullscreen" onclick="toggleFullscreen()">전체화면</button>
+                    <button class="btn" id="btn-clahe" onclick="cycleClahe()">CLAHE: 꺼짐</button>
+                    <button class="btn" id="btn-hsv" onclick="toggleHsv()">HSV 글러브: OFF</button>
+                    <button class="btn" id="btn-filter" onclick="cycleFilter()">필터: ADAPTIVE</button>
+                    <button class="btn" onclick="saveReport()">리포트 저장</button>
+                    <button class="btn danger" onclick="resetSession()">초기화</button>
+                </div>
+            </section>
+
+            <aside class="right-panel">
+                <div class="feedback-box" id="feedback-message">
+                    카메라 켜기 버튼을 눌러 시작하세요.
+                </div>
+
+                <div class="card">
+                    <div class="card-title">SESSION STATS</div>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">JAB</div>
+                            <div class="stat-value" id="jab-count">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">CROSS</div>
+                            <div class="stat-value" id="cross-count">0</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">SPEED</div>
+                            <div class="stat-value" id="punch-speed" style="font-size:22px;">0.00s</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">GUARD RATE</div>
+                            <div class="stat-value" id="guard-card-rate" style="font-size:22px;">0.0%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">FORM & MITT GAME</div>
+                    <div class="row-info">
+                        <span>자세 등급 / 점수</span>
+                        <strong id="grade-score" style="color:var(--lime);">미평가</strong>
+                    </div>
+                    <div class="row-info">
+                        <span>가드 유지율</span>
+                        <strong id="guard-rate">0.0%</strong>
+                    </div>
+                    <div class="row-info">
+                        <span>게임 점수 / 콤보</span>
+                        <strong id="game-score">0 PTS (0 COMBO)</strong>
+                    </div>
+                    <div class="row-info">
+                        <span>명중 / 실패 / 남은시간</span>
+                        <strong id="game-detail">0 / 0 · 60.0s</strong>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">SYSTEM & STATUS</div>
+                    <div class="row-info">
+                        <span>성능</span>
+                        <strong id="perf-info">0.0 FPS · 0.0 ms</strong>
+                    </div>
+                    <div class="row-info">
+                        <span>최근 리포트</span>
+                        <strong id="report-info">없음</strong>
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <script>
+        const DIFFICULTY_KO = {
+            NORMAL: '보통',
+            HARD: '어려움',
+            INSANE: '매우 어려움'
+        };
+
+        function formatDifficulty(diff) {
+            return DIFFICULTY_KO[diff] || diff || '보통';
+        }
+
+        function syncGameControls(mode) {
+            document.getElementById('game-controls').classList.toggle('visible', mode === 'game');
+        }
+
+        function toggleFullscreen() {
+            const target = document.querySelector('.video-card');
+            if (!target) return;
+
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+                if (target.requestFullscreen) {
+                    target.requestFullscreen().catch(() => {});
+                } else if (target.webkitRequestFullscreen) {
+                    target.webkitRequestFullscreen();
+                }
+            } else if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            }
+        }
+
+        function updateFullscreenButton() {
+            const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+            const btn = document.getElementById('btn-fullscreen');
+            if (btn) {
+                btn.innerText = isFs ? '전체화면 닫기' : '전체화면';
+            }
+        }
+
+        document.addEventListener('fullscreenchange', updateFullscreenButton);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+
+        async function setCamera(enabled) {
+            await fetch('/camera', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled })
+            });
+            if (enabled) {
+                document.getElementById('webcam-stream').src = `/video_feed?t=${Date.now()}`;
+            }
+        }
+        async function switchMode(mode) {
+            document.getElementById('tab-practice').classList.toggle('active', mode === 'practice');
+            document.getElementById('tab-game').classList.toggle('active', mode === 'game');
+            syncGameControls(mode);
+            await fetch('/mode', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode })
+            });
+        }
+        async function startGame() { await fetch('/game/start', { method: 'POST' }); }
+        async function stopGame() { await fetch('/game/stop', { method: 'POST' }); }
+        async function cycleDifficulty() {
+            const res = await fetch('/game/difficulty', { method: 'POST' });
+            if (res.ok) {
+                const data = await res.json();
+                if (data.game_difficulty) {
+                    document.getElementById('btn-difficulty').innerText = `난이도: ${formatDifficulty(data.game_difficulty)}`;
+                }
+            }
+        }
+        async function cycleClahe() { await fetch('/clahe/cycle', { method: 'POST' }); }
+        async function toggleHsv() { await fetch('/hsv/toggle', { method: 'POST' }); }
+        async function cycleFilter() { await fetch('/filter/cycle', { method: 'POST' }); }
+        async function saveReport() { await fetch('/report/save', { method: 'POST' }); }
+        async function resetSession() { await fetch('/reset', { method: 'POST' }); }
+
+        setInterval(async () => {
+            try {
+                const res = await fetch('/stats');
+                if (!res.ok) return;
+                const data = await res.json();
+
+                document.getElementById('jab-count').innerText = data.jab_count;
+                document.getElementById('cross-count').innerText = data.cross_count;
+                document.getElementById('punch-speed').innerText = `${Number(data.last_speed).toFixed(2)}s`;
+                document.getElementById('guard-card-rate').innerText = `${Number(data.guard_rate).toFixed(1)}%`;
+
+                document.getElementById('grade-score').innerText =
+                    data.posture_score !== null && data.posture_score !== undefined
+                        ? `${data.grade} (${Number(data.posture_score).toFixed(1)}점)`
+                        : data.grade;
+                document.getElementById('guard-rate').innerText = `${Number(data.guard_rate).toFixed(1)}%`;
+                document.getElementById('game-score').innerText = `${data.score} PTS (${data.combo} COMBO)`;
+                document.getElementById('game-detail').innerText =
+                    `${data.hits} / ${data.misses} · ${Number(data.remaining).toFixed(1)}s`;
+                document.getElementById('perf-info').innerText =
+                    `${Number(data.fps).toFixed(1)} FPS · ${Number(data.infer_ms).toFixed(1)} ms`;
+                document.getElementById('report-info').innerText = data.last_report || '없음';
+
+                const fb = document.getElementById('feedback-message');
+                fb.innerText = data.feedback;
+                fb.style.color = data.status_color;
+
+                document.getElementById('tab-practice').classList.toggle('active', data.mode === 'practice');
+                document.getElementById('tab-game').classList.toggle('active', data.mode === 'game');
+                syncGameControls(data.mode);
+                document.getElementById('btn-start').disabled = !!data.camera_active;
+                document.getElementById('btn-stop').disabled = !data.camera_active;
+                document.getElementById('btn-game-start').disabled = !!data.game_active;
+                document.getElementById('btn-game-stop').disabled = !data.game_active;
+                document.getElementById('btn-difficulty').innerText = `난이도: ${formatDifficulty(data.game_difficulty)}`;
+
+                const activeTag = data.clahe_active ? ' (적용중)' : '';
+                document.getElementById('btn-clahe').innerText = `CLAHE: ${data.clahe_label}${activeTag}`;
+                document.getElementById('btn-hsv').innerText = `HSV 글러브: ${data.hsv_enabled ? 'ON' : 'OFF'}`;
+                document.getElementById('btn-filter').innerText = `필터: ${data.filter_mode}`;
+            } catch (e) {}
+        }, 200);
+    </script>
+</body>
+</html>
